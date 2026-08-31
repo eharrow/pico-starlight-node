@@ -61,13 +61,30 @@ def rgb_to_hsv(r, g, b):
     return h, s, v
 
 
-def download_json_file(url):
+def download_json_file(url, timeout_seconds=5):
     # flash the onboard LED while loading the config
     pico_led.value(True)
     try:
         # download from the server
         print(f'Requesting URL: {url}')
-        r = urequests.get(url)
+        try:
+            # prefer passing a timeout if the urequests implementation supports it
+            r = urequests.get(url, timeout=timeout_seconds)
+        except TypeError:
+            # urequests.get doesn't accept timeout on this port; try setting a socket default timeout if available
+            try:
+                import socket
+                old_default = None
+                if hasattr(socket, 'getdefaulttimeout'):
+                    old_default = socket.getdefaulttimeout()
+                    socket.setdefaulttimeout(timeout_seconds)
+                r = urequests.get(url)
+            finally:
+                try:
+                    if old_default is not None:
+                        socket.setdefaulttimeout(old_default)
+                except Exception:
+                    pass
 
         # open the json data
         j = r.json()
