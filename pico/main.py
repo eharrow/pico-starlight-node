@@ -8,14 +8,16 @@ import time
 import json
 import select
 import plasma
-from plasma import plasma_stick
 from machine import Pin
 from random import uniform, random, choice
 from math import sin
+import machine
 
-
+VERSION = "0.2.1 - add watchdog timer and v1.0.0 pimoroni plasma firmware"
 # Set how many LEDs you have
 NUM_LEDS = 50
+#NUM_LEDS = 100
+
 
 # URL for the server hosting the config.json file
 # (change this with the path to your hosted config file)
@@ -26,7 +28,14 @@ CONFIG_JSON_UPDATE_INTERVAL = SERVER_CONFIG.UPDATE_INTERVAL
 pico_led = Pin('LED', Pin.OUT)
 
 # set up the WS2812 / NeoPixel™ LEDs
-led_strip = plasma.WS2812(NUM_LEDS, 0, 0, plasma_stick.DAT, color_order=plasma.COLOR_ORDER_RGB)
+led_strip = plasma.WS2812(NUM_LEDS, color_order=plasma.COLOR_ORDER_RGB)
+
+#COLOR_ORDER_RGB is the default
+#COLOR_ORDER_RBG
+#COLOR_ORDER_GRB has more green for the tree lights and the yellow for sparkles looks correct
+#COLOR_ORDER_GBR sparkles seems to be blue rather than yellow
+#COLOR_ORDER_BRG fire is pink with no yellow
+#COLOR_ORDER_BGR
 
 
 #
@@ -61,30 +70,13 @@ def rgb_to_hsv(r, g, b):
     return h, s, v
 
 
-def download_json_file(url, timeout_seconds=5):
+def download_json_file(url):
     # flash the onboard LED while loading the config
     pico_led.value(True)
     try:
         # download from the server
         print(f'Requesting URL: {url}')
-        try:
-            # prefer passing a timeout if the urequests implementation supports it
-            r = urequests.get(url, timeout=timeout_seconds)
-        except TypeError:
-            # urequests.get doesn't accept timeout on this port; try setting a socket default timeout if available
-            try:
-                import socket
-                old_default = None
-                if hasattr(socket, 'getdefaulttimeout'):
-                    old_default = socket.getdefaulttimeout()
-                    socket.setdefaulttimeout(timeout_seconds)
-                r = urequests.get(url)
-            finally:
-                try:
-                    if old_default is not None:
-                        socket.setdefaulttimeout(old_default)
-                except Exception:
-                    pass
+        r = urequests.get(url, timeout=5)
 
         # open the json data
         j = r.json()
@@ -526,6 +518,7 @@ def setup_wifi():
             time.sleep(0.02)
         for i in range(NUM_LEDS):
             led_strip.set_rgb(i, 0, 0, 0)
+            time.sleep(0.02)
         if status is not None:
             if status:
                 print(f'Successfully connected to SSID {WIFI_CONFIG.SSID}')
@@ -598,6 +591,16 @@ ALL_ANIMATIONS = {
     }
 
 if __name__ == '__main__':
+    print("")
+    print("       _____              __________        ______ _____ ")
+    print("_________  /______ __________  /__(_)______ ___  /___  /_")
+    print("__  ___/  __/  __ `/_  ___/_  /__  /__  __ `/_  __ \  __/")
+    print("_(__  )/ /_ / /_/ /_  /   _  / _  / _  /_/ /_  / / / /_  ")
+    print("/____/ \__/ \__,_/ /_/    /_/  /_/  _\__, / /_/ /_/\__/  ")
+    print("                                    /____/               ")
+    print(f"{VERSION}")
+    print("")
+    
     # start updating the LED strip
     led_strip.start()
 
@@ -605,14 +608,19 @@ if __name__ == '__main__':
     setup_wifi()
 
     # load configuration file from server (or local cache if server is down)
+    #wdt = machine.WDT(timeout=8000)
     config = load_config_file()
     last_updated = time.ticks_ms()
+
+    wdt = machine.WDT(timeout=8000)
 
     # load initial animation
     current_animation, animation_config = load_animation_from_config(config)
 
     while True:
         # loop forever and every time the animation code does a "yield", we have an opportunity to check the server's config.json file
+        wdt.feed()
+
         current_animation.start()
         
         try:
@@ -629,6 +637,8 @@ if __name__ == '__main__':
 
         for _ in animation_iter:
             # inside this loop we're at a point where the animation code did a "yield"
+            wdt.feed()
+
             # try to download a new config file
             try:
                 new_config = download_json_file_if_elapsed(CONFIG_JSON_URL, last_updated, CONFIG_JSON_UPDATE_INTERVAL * 1000)
@@ -643,7 +653,8 @@ if __name__ == '__main__':
             
             # remember the time we last checked (to ensure we don't check again right away)
             last_updated = time.ticks_ms()
-            
+            wdt.feed()
+
             # then, if the data we got differs from the current config, we switch animations
             if new_config != config:
                 # first stop the current animation (this will terminate the run() loop)
@@ -660,4 +671,10 @@ if __name__ == '__main__':
                     break  # exit out of the run() loop and start a new animation loop
             else:
                 print('Config unchanged, keeping current animation')
+
+
+
+
+
+
 

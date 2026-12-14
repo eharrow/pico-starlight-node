@@ -45,7 +45,29 @@ This should update the `config.json` file and return:
 
 ## Configure the Plasma Kit Light
 
-Open Thonny, and copy the contents of the `pico/starlight.py` file into the `main.py` file on the Pico.
+The firmware source is `pico/main.py`. Generate a separate deployable `main.py` from a Git checkout
+using Python 3 and Git. Choose an empty output directory; the builder will not overwrite an existing
+file:
+
+```sh
+mkdir -p /tmp/pico-starlight-build
+python3 pico/build_firmware.py /tmp/pico-starlight-build/main.py
+```
+
+In Thonny, open the generated file and save it to the Pico as `main.py`. Keep `pico/main.py` as the
+editable source rather than editing the generated file.
+
+The generated file begins with a build identifier and prints it at startup in the serial console:
+`commit` is the full Git HEAD at build time, `source_dirty` indicates whether `pico/main.py` differs
+from HEAD (including staged changes or a source file not present in HEAD), and `source_sha256` is
+the SHA-256 of the exact source bytes. Unrelated repository changes do not affect `source_dirty`.
+To compare the identifier with a local source, run `shasum -a 256 pico/main.py` and compare the
+result with `source_sha256`. To inspect an installed build without waiting for startup, open the
+Pico's `main.py` in Thonny and read its first line.
+
+The source checksum does not cover the generated file, device configuration, MicroPython firmware,
+or libraries. To compare the exact generated file, separately calculate its SHA-256 before
+deployment and compare it with a copy read back from the Pico.
 
 Edit the `WIFI_CONFIG.py` file that comes with the Plaska Kit and enter your WiFi network's `SSID`, password and country
 code.
