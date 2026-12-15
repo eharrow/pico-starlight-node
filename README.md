@@ -95,3 +95,27 @@ For now only the animation mode can be changed, but I plan to add some code to a
 page to open up all the individual settings to be modified.
 
 Contributions welcome!
+
+## Testing the firmware offline (simulator)
+
+`pico/sim/` runs the real, unmodified `pico/main.py` on your computer against fake MicroPython modules, a virtual
+clock (hours of lights run in seconds) and a fault-injecting network (Wi-Fi drops, DNS/connect timeouts, truncated or
+garbage JSON, resets mid-body, slow bodies, a lwIP-like socket limit). An outside judge watches the LED strip writes and
+reports a hang when the strip stops animating. No rendering is involved.
+
+```sh
+python3 -m unittest discover -s pico/tests          # everything (about a minute)
+SIM_FUZZ_RUNS=100 python3 -m unittest pico.tests.test_sim_fuzz   # more random fault schedules
+SIM_FUZZ_SEED=7 python3 -m unittest pico.tests.test_sim_fuzz     # replay one failing seed
+SIM_FIRMWARE=/tmp/old_main.py python3 -m unittest pico.tests.test_sim_faults   # try another firmware version
+```
+
+To reproduce a field problem, write a `Scenario` with a `FaultSchedule` (see `pico/tests/test_sim_faults.py`) and print
+`run(scenario).format()` for a timeline.
+
+## Diagnosing a hang on the real device
+
+The firmware keeps a size-capped log in `health.log` on the Pico (boot and reset cause, each outage, Wi-Fi reconnects,
+recovery) and the onboard LED stays lit while the server is unreachable. It also POSTs `boot` and `recovered` events to
+`/device-health` on the Node server; `GET /device-health` lists the latest. A device that cannot recover reboots itself (Wi-Fi
+reconnect failures, or 30 minutes without server contact).
