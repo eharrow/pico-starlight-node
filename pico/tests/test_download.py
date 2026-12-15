@@ -31,6 +31,7 @@ def load_firmware():
         ),
         "plasma": types.SimpleNamespace(WS2812=lambda *args, **kwargs: None, COLOR_ORDER_RGB=None),
         "machine": types.SimpleNamespace(Pin=Pin),
+        "network": types.SimpleNamespace(WLAN=lambda *a: types.SimpleNamespace(isconnected=lambda: True), STA_IF=0),
     }
     spec = importlib.util.spec_from_file_location("pico_firmware", Path(__file__).resolve().parents[1] / "main.py")
     module = importlib.util.module_from_spec(spec)
@@ -58,7 +59,7 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(self.firmware.download_json_file_if_elapsed("u", None, 1000), {"a": 1})
         last = self.firmware.time.ticks_ms()
         self.assertIsNone(self.firmware.download_json_file_if_elapsed("u", last, 10**12))
-        self.firmware.download_json_file.assert_called_once_with("u")
+        self.firmware.download_json_file.assert_called_once_with("u", timeout=5)
 
 
 if __name__ == "__main__":

@@ -12,8 +12,9 @@ from machine import Pin
 from random import uniform, random, choice
 from math import sin
 import machine
+import network
 
-VERSION = "0.2.1 - add watchdog timer and v1.0.0 pimoroni plasma firmware"
+VERSION = "0.3.0 - network supervision, wifi recovery, health log"
 # Set how many LEDs you have
 NUM_LEDS = 50
 #NUM_LEDS = 100
@@ -23,6 +24,16 @@ NUM_LEDS = 50
 # (change this with the path to your hosted config file)
 CONFIG_JSON_URL = SERVER_CONFIG.URL
 CONFIG_JSON_UPDATE_INTERVAL = SERVER_CONFIG.UPDATE_INTERVAL
+# the server's health endpoint lives next to config.json
+HEALTH_URL = CONFIG_JSON_URL.rsplit('/', 1)[0] + '/device-health'
+
+# set once the watchdog is armed
+wdt = None
+
+
+def feed_watchdog():
+    if wdt is not None:
+        wdt.feed()
 
 # set up the Pico W's onboard LED
 pico_led = Pin('LED', Pin.OUT)
@@ -70,31 +81,202 @@ def rgb_to_hsv(r, g, b):
     return h, s, v
 
 
-def download_json_file(url):
-    # flash the onboard LED while loading the config
+class Health:
+    """
+    Supervises the connection to the config server: backs off while it is failing, reconnects Wi-Fi,
+    reboots as a last resort, and keeps a small log on flash plus a best-effort report to the server.
+    """
+
+    LOG_FILE = 'health.log'
+    LOG_MAX_BYTES = 4096
+    LOG_MIN_INTERVAL_MS = 30000     # limit flash writes for routine events
+    DEGRADED_AFTER = 3              # consecutive failures before we flag a problem
+    PROBE_TIMEOUT_S = 1.5           # short timeout while degraded so a dead network can't freeze the animation
+    NORMAL_TIMEOUT_S = 5
+    MAX_BACKOFF_MS = 60000
+    RECONNECT_MIN_MS = 30000
+    RECONNECT_GIVE_UP = 10          # failed Wi-Fi reconnects before rebooting
+    STACK_RESET_EVERY = 6           # re-associate Wi-Fi every N failures even if the link claims to be up
+    REBOOT_AFTER_MS = 1800000       # continuous failure for this long -> reboot (frees leaked sockets etc.)
+
+    def __init__(self):
+        self.boot_ms = time.ticks_ms()
+        self.failures = 0
+        self.first_failure_ms = None
+        self.last_error = None
+        self.reconnect_failures = 0
+        self.last_reconnect_ms = None
+        self.slow_frames = 0
+        self.max_frame_ms = 0
+        self.last_log_ms = None
+        self.log_size = None
+        self.reset_cause = None
+
+    @property
+    def degraded(self):
+        return self.failures >= self.DEGRADED_AFTER
+
+    def uptime_s(self):
+        return time.ticks_diff(time.ticks_ms(), self.boot_ms) // 1000
+
+    def timeout_s(self):
+        return self.PROBE_TIMEOUT_S if self.failures else self.NORMAL_TIMEOUT_S
+
+    def retry_interval_ms(self, base_ms):
+        if not self.failures:
+            return base_ms
+        return min(base_ms * (2 ** min(self.failures - 1, 5)), max(self.MAX_BACKOFF_MS, base_ms))
+
+    def log(self, msg, force=False):
+        line = f'+{self.uptime_s()}s {msg}'
+        print(line)
+        now = time.ticks_ms()
+        if not force and self.last_log_ms is not None and time.ticks_diff(now, self.last_log_ms) < self.LOG_MIN_INTERVAL_MS:
+            return
+        self.last_log_ms = now
+        try:
+            if self.log_size is None:
+                try:
+                    with open(self.LOG_FILE, 'r') as f:
+                        self.log_size = len(f.read())
+                except OSError:
+                    self.log_size = 0
+            if self.log_size > self.LOG_MAX_BYTES:
+                with open(self.LOG_FILE, 'r') as f:
+                    keep = f.read()[-(self.LOG_MAX_BYTES // 2):]
+                with open(self.LOG_FILE, 'w') as f:
+                    f.write(keep)
+                self.log_size = len(keep)
+            with open(self.LOG_FILE, 'a') as f:
+                f.write(line + '\n')
+            self.log_size += len(line) + 1
+        except Exception:
+            pass  # logging must never break the lights
+
+    def failed(self, err):
+        now = time.ticks_ms()
+        if self.failures == 0:
+            self.first_failure_ms = now
+        self.failures += 1
+        self.last_error = str(err)
+        if self.failures in (1, self.DEGRADED_AFTER, 10, 30, 100) or self.failures % 100 == 0:
+            self.log(f'config fetch failed x{self.failures}: {err}', force=True)
+        else:
+            print(f'Config fetch failed x{self.failures}: {err}')
+        if time.ticks_diff(now, self.first_failure_ms) > self.REBOOT_AFTER_MS:
+            self.reboot(f'no server contact for {self.REBOOT_AFTER_MS // 60000} min')
+
+    def succeeded(self):
+        if self.failures:
+            outage_s = time.ticks_diff(time.ticks_ms(), self.first_failure_ms) // 1000
+            self.log(f'recovered after {self.failures} failures / {outage_s}s: {self.last_error}', force=True)
+            self.failures = 0
+            self.first_failure_ms = None
+            self.report('recovered', outage_s=outage_s)
+
+    def frame_time(self, ms):
+        if ms > self.max_frame_ms:
+            self.max_frame_ms = ms
+        if ms > 3000:
+            self.slow_frames += 1
+
+    def recover_link(self):
+        """Re-associate with Wi-Fi, rate limited. Returns True if the link is up afterwards."""
+        now = time.ticks_ms()
+        if self.last_reconnect_ms is not None and time.ticks_diff(now, self.last_reconnect_ms) < self.RECONNECT_MIN_MS:
+            return False
+        self.last_reconnect_ms = now
+        self.log('reconnecting wifi', force=True)
+        try:
+            setup_wifi()
+            self.reconnect_failures = 0
+            self.log('wifi reconnected', force=True)
+            return True
+        except Exception as e:
+            self.reconnect_failures += 1
+            self.log(f'wifi reconnect failed x{self.reconnect_failures}: {e}', force=True)
+            if self.reconnect_failures >= self.RECONNECT_GIVE_UP:
+                self.reboot('wifi will not reconnect')
+            return False
+
+    def reboot(self, reason):
+        self.log(f'rebooting: {reason}', force=True)
+        time.sleep(0.2)
+        machine.reset()
+
+    def report(self, event, **extra):
+        """Best-effort note to the server, so someone can be told. Never raises."""
+        try:
+            payload = {
+                'event': event, 'version': VERSION, 'uptime_s': self.uptime_s(), 'failures': self.failures,
+                'last_error': self.last_error, 'reset_cause': self.reset_cause,
+                'slow_frames': self.slow_frames, 'max_frame_ms': self.max_frame_ms,
+            }
+            payload.update(extra)
+            r = urequests.post(HEALTH_URL, json=payload, timeout=2)
+            r.close()
+        except Exception as e:
+            print(f'Health report failed: {e}')
+
+
+HEALTH = Health()
+
+
+def download_json_file(url, timeout=5):
+    # flash the onboard LED while loading the config; stay lit while the network is degraded
     pico_led.value(True)
+    r = None
     try:
         # download from the server
         print(f'Requesting URL: {url}')
-        r = urequests.get(url, timeout=5)
+        r = urequests.get(url, timeout=timeout)
 
         # open the json data
         j = r.json()
         print('Config data obtained!')
-        r.close()
-        
+
         return j
     finally:
-        pico_led.value(False)
+        # always release the socket: lwIP has very few and leaking them wedges all future downloads
+        if r is not None:
+            try:
+                r.close()
+            except Exception:
+                pass
+        pico_led.value(HEALTH.degraded)
 
 
-def download_json_file_if_elapsed(url, last_checked, min_elapsed_time_ms):
+def download_json_file_if_elapsed(url, last_checked, min_elapsed_time_ms, timeout=5):
     now = time.ticks_ms()
     if last_checked is None or time.ticks_diff(now, last_checked) > min_elapsed_time_ms:
-        j = download_json_file(url)
+        j = download_json_file(url, timeout=timeout)
         return j
     else:
         return None
+
+
+def wifi_connected():
+    try:
+        return network.WLAN(network.STA_IF).isconnected()
+    except Exception:
+        return True  # can't tell, let the download decide
+
+
+def fetch_config():
+    """One supervised attempt to get the config from the server. Returns it, or None if that failed. Never raises."""
+    if not wifi_connected():
+        HEALTH.failed('wifi link down')
+        HEALTH.recover_link()
+        return None
+    try:
+        config_json = download_json_file(CONFIG_JSON_URL, timeout=HEALTH.timeout_s())
+    except Exception as e:
+        HEALTH.failed(e)
+        if HEALTH.failures % HEALTH.STACK_RESET_EVERY == 0:
+            HEALTH.recover_link()
+        return None
+    HEALTH.succeeded()
+    return config_json
         
 #
 # Animation classes
@@ -193,7 +375,13 @@ class CheerLights(Animation):
         last_checked = None
         while self.should_continue():
             # we only check if the elapsed time exceed our threshold
-            cheerlights_json = download_json_file_if_elapsed(URL, last_checked, UPDATE_INTERVAL_MS)
+            try:
+                cheerlights_json = download_json_file_if_elapsed(URL, last_checked, UPDATE_INTERVAL_MS, timeout=3)
+            except Exception as e:
+                # a network error must not escape the animation; keep the current colour and retry later
+                print(f'Cheerlights download failed: {e}')
+                last_checked = time.ticks_ms()
+                cheerlights_json = None
             if cheerlights_json:
                 last_checked = time.ticks_ms()
 
@@ -519,6 +707,7 @@ def setup_wifi():
         for i in range(NUM_LEDS):
             led_strip.set_rgb(i, 0, 0, 0)
             time.sleep(0.02)
+        feed_watchdog()
         if status is not None:
             if status:
                 print(f'Successfully connected to SSID {WIFI_CONFIG.SSID}')
@@ -604,18 +793,47 @@ if __name__ == '__main__':
     # start updating the LED strip
     led_strip.start()
 
-    # first things first: we need WiFi
-    setup_wifi()
+    try:
+        HEALTH.reset_cause = machine.reset_cause()
+    except Exception:
+        pass
+    HEALTH.log(f'boot {VERSION}, reset cause {HEALTH.reset_cause}', force=True)
+
+    # first things first: we need WiFi. A router that is still starting up must not leave us dead
+    # (there is no watchdog yet), so keep trying.
+    wifi_attempts = 0
+    while True:
+        try:
+            setup_wifi()
+            break
+        except Exception as e:
+            wifi_attempts += 1
+            HEALTH.log(f'wifi connect failed at boot x{wifi_attempts}: {e}', force=True)
+            if wifi_attempts >= 10:
+                HEALTH.reboot('wifi will not connect at boot')
+            time.sleep(5)
 
     # load configuration file from server (or local cache if server is down)
-    #wdt = machine.WDT(timeout=8000)
-    config = load_config_file()
+    while True:
+        try:
+            config = load_config_file()
+            break
+        except Exception as e:
+            HEALTH.log(f'no config available at boot: {e}', force=True)
+            time.sleep(5)
     last_updated = time.ticks_ms()
 
     wdt = machine.WDT(timeout=8000)
+    HEALTH.report('boot')
 
-    # load initial animation
-    current_animation, animation_config = load_animation_from_config(config)
+    # load initial animation; a broken config shows the error animation until a fixed one arrives
+    try:
+        current_animation, animation_config = load_animation_from_config(config)
+    except Exception as e:
+        HEALTH.log(f'initial config unusable: {e}', force=True)
+        current_animation, animation_config = ErrorAnimation(), {}
+
+    last_frame_ms = time.ticks_ms()
 
     while True:
         # loop forever and every time the animation code does a "yield", we have an opportunity to check the server's config.json file
@@ -635,42 +853,49 @@ if __name__ == '__main__':
             print(f'Animation failed to run: {e}')
             current_animation = ErrorAnimation()  # run a safe default while waiting for a new, fixed config
 
-        for _ in animation_iter:
-            # inside this loop we're at a point where the animation code did a "yield"
-            wdt.feed()
+        try:
+            for _ in animation_iter:
+                # inside this loop we're at a point where the animation code did a "yield"
+                wdt.feed()
+                now = time.ticks_ms()
+                HEALTH.frame_time(time.ticks_diff(now, last_frame_ms))
+                last_frame_ms = now
 
-            # try to download a new config file
-            try:
-                new_config = download_json_file_if_elapsed(CONFIG_JSON_URL, last_updated, CONFIG_JSON_UPDATE_INTERVAL * 1000)
+                # only check the server when due; while it is failing we back off instead of retrying every frame
+                due_after_ms = HEALTH.retry_interval_ms(CONFIG_JSON_UPDATE_INTERVAL * 1000)
+                if time.ticks_diff(now, last_updated) <= due_after_ms:
+                    continue
 
-                # if we didn't get new json (not enough time has passed since last check) then we do nothing and continue
+                new_config = fetch_config()
+
+                # remember the time we last tried (to ensure we don't try again right away)
+                last_updated = time.ticks_ms()
+                wdt.feed()
+
+                # no new config (fetch failed): carry on with the existing one
                 if new_config is None:
                     continue
 
-            except Exception as e:
-                print(f'Error downloading new config from server: {e}')
-                continue  # ignore and continue with existing config
-            
-            # remember the time we last checked (to ensure we don't check again right away)
-            last_updated = time.ticks_ms()
-            wdt.feed()
-
-            # then, if the data we got differs from the current config, we switch animations
-            if new_config != config:
-                # first stop the current animation (this will terminate the run() loop)
-                current_animation.stop()
-                try:
-                    # then load a new animation
-                    current_animation, animation_config = load_animation_from_config(new_config)
-                    print(f"Now running new animation {current_animation.config_key}")
-                    config = new_config
-                except Exception as e:
-                    # ignore errors and keep old config
-                    print(f'Error initializing new animation: {e}')
-                finally:
-                    break  # exit out of the run() loop and start a new animation loop
-            else:
-                print('Config unchanged, keeping current animation')
+                # then, if the data we got differs from the current config, we switch animations
+                if new_config != config:
+                    # first stop the current animation (this will terminate the run() loop)
+                    current_animation.stop()
+                    try:
+                        # then load a new animation
+                        current_animation, animation_config = load_animation_from_config(new_config)
+                        print(f"Now running new animation {current_animation.config_key}")
+                        config = new_config
+                    except Exception as e:
+                        # ignore errors and keep old config
+                        print(f'Error initializing new animation: {e}')
+                    finally:
+                        break  # exit out of the run() loop and start a new animation loop
+                else:
+                    print('Config unchanged, keeping current animation')
+        except Exception as e:
+            # an animation crashed mid-run: log it and restart rather than letting the lights freeze
+            HEALTH.log(f'animation {current_animation.config_key} crashed: {e}', force=True)
+            time.sleep(1)
 
 
 
