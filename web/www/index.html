@@ -21,26 +21,27 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon-96x96.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
     <link rel="manifest" href="/assets/manifest.json">
-    <script src="jquery-3.6.3.min.js"></script>
-    <script src="jquery-ui.min.js"></script>
-    <script src="//cdn.jsdelivr.net/gh/itaypanda/simpletoast@master/SimpleToast.min.js"></script>
-    <script src="//cdn.tailwindcss.com/3.3.6"></script>
-    <script src="starlight.js"></script>
+    <link rel="stylesheet" type="text/css" href="//cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
 </head>
 <body class="bg-white dark:bg-slate-950">
 <h1 class="text-5xl lg:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-green-500 to-blue-600">Starlight Settings</h1>
 
 <main class="mt-10 lg:mt-28">
-    <section class="container mx-auto">
-        <div class="w-full lg:flex">
-                    <div class="w-full lg:w-1/2 text-gray-950 dark:text-gray-200">
-                        <label for="animation" class="form-label">Choose animation</label>
-                        <select id="animation" class="form-select form-select-lg mb-3 text-gray-950" aria-label="Animation selection"></select>
-                    </div>
-                </div>
-    </section>
+  <section class="container mx-auto">
+    <div class="w-full lg:flex">
+      <div class="w-full lg:w-1/2 text-gray-950 dark:text-gray-200">
+        <label for="animation" class="form-label">Choose animation</label>
+        <select id="animation" class="form-select form-select-lg mb-3 text-gray-950" aria-label="Animation selection"></select>
+      </div>
+    </div>
+  </section>
 </main>
 <div id="alertBox" class="fixed bottom-0 right-0 z-[9999]"></div>
 
 </body>
 </html>
+<script src="jquery-3.6.3.min.js"></script>
+<script src="jquery-ui.min.js"></script>
+<script type="text/javascript" src="//cdn.jsdelivr.net/npm/toastify-js">
+</script><script src="//cdn.tailwindcss.com/3.3.6"></script>
+<script src="starlight.js"></script>

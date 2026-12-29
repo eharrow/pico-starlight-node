@@ -20,23 +20,33 @@ $(document).ready(function() {
           if (!!response["success"]) {
             console.log(`Config updated to ${config_json["current_animation"]}`);
             // appendAlert("Config updated to ${config_json["current_animation"]}.  The animation should change within a minute.", "success");
-            toast(
-              "Success",
-              "Config updated successfully.  The animation should change within a minute",
-              toastStyles.success,
-            );
+            Toastify({
+              text: "Config updated successfully.  The animation should change within a minute",
+              duration: 3000,
+              close: true,
+              gravity: "bottom",
+              position: "right"
+            }).showToast();
           } else {
             console.error("Error updating config: ", response);
-            toast(
-              "Error",
-              `Problem updating with the change to ${config_json["current_animation"]}`,
-              toastStyles.error,
-            );
+            Toastify({
+              text: `Problem updating with the change to ${config_json["current_animation"]}`,
+              duration: 3000,
+              close: true,
+              gravity: "bottom",
+              position: "right"
+            }).showToast();
           }
         },
         error: function(xhr, error, ex) {
           console.error("Error posting config: " + error + ": " + ex);
-          toast("Error", "Unable to send the change", toastStyles.error);
+          Toastify({
+            text: "Unable to send the change",
+            duration: 3000,
+            close: true,
+            gravity: "bottom",
+            position: "right"
+          }).showToast();
         },
       });
     });
