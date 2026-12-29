@@ -1,6 +1,6 @@
 const vm = require("node:vm");
 const request = require("supertest");
-const app = require("../../server");
+const app = require("../../src/app")();
 
 it("loads animations and reports a failed update", async () => {
   const response = await request(app).get("/starlight.js");

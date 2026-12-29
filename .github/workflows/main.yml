@@ -12,9 +12,9 @@ jobs:
           node-version: 18
           cache: "npm"
           cache-dependency-path: web/package-lock.json
-      - run: npm install
+      - run: npm ci
         working-directory: web
-      - name: Test
+      - name: Build and test web
         run: npm test
         working-directory: web
       - uses: actions/setup-python@v5

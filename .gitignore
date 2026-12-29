@@ -1,3 +1,4 @@
 *.swp
 .terraform*
 __pycache__/
+/web/public/output.css

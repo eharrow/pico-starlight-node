@@ -1,7 +1,23 @@
 const request = require("supertest");
-const app = require("../../server");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const createApp = require("../../src/app");
 
 describe("Health", () => {
+  let configDir;
+  let app;
+
+  beforeAll(() => {
+    configDir = fs.mkdtempSync(path.join(os.tmpdir(), "starlight-health-"));
+    fs.writeFileSync(path.join(configDir, "config.json"), "{}");
+    app = createApp({ configDir });
+  });
+
+  afterAll(() => {
+    fs.rmSync(configDir, { recursive: true, force: true });
+  });
+
   it("records a report from the device and returns it", async () => {
     const post = await request(app)
       .post("/device-health")
@@ -16,7 +32,7 @@ describe("Health", () => {
   it("does not rate limit the device endpoints", async () => {
     for (let i = 0; i < 120; i++) {
       const r = await request(app).get("/config.json");
-      expect(r.status).not.toBe(429);
+      expect(r.status).toBe(200);
     }
   });
 });

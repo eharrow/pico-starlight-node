@@ -2,10 +2,12 @@
   "name": "pico-starlight-node",
   "version": "1.0.0",
   "description": "This repository contains an implementation of Raspberry Pi Pico MicroPython code for the [Pimoroni Wireless Plasma Kit](https://shop.pimoroni.com/products/wireless-plasma-kit?variant=40449879081043).",
-  "main": "index.js",
+  "main": "src/index.js",
   "scripts": {
+    "start": "node src/index.js",
     "build": "npm run build:tailwind",
-    "build:tailwind": "npx tailwindcss -i ./www/input.css -o ./www/output.css",
+    "build:tailwind": "tailwindcss -i ./src/styles/input.css -o ./public/output.css",
+    "pretest": "npm run build",
     "test": "NODE_ENV=test jest --testTimeout=5000 --detectOpenHandles --silent=false"
   },
   "author": "Ewan Harrow",

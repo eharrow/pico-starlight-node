@@ -17,11 +17,13 @@ This part must be run on some other web server on your local network. For my tes
 NodeJS or even better Docker (preferred).
 
 These instructions assume you have a Rpi4 with Docker already installed, if not,
-follow [this guide](https://docs.docker.com/engine/install/raspberry-pi-os/). Copy the `docker-compose.yml` to the pi, then `docker compose up`
-and then check http://localhost:3000 (you can change this to a port of your choosing in the compose file).
+follow [this guide](https://docs.docker.com/engine/install/raspberry-pi-os/). Clone this repository on the Pi,
+then run `docker compose -f web/docker-compose.yml up -d` from its root and check http://localhost:3000
+(you can change this to a port of your choosing in the compose file).
 
 Alternatively clone this repo, install NodeJS and NPM following [this guide](https://raspberrytips.com/node-js-raspberry-pi/).
-Change to the web directory and `npm install; npm start` and check http://localhost:3000.
+Change to the web directory and run `npm ci`, `npm run build`, then `npm start` and check http://localhost:3000.
+See [web/README.md](web/README.md) for build and deployment details.
 
 ### Test web server setup
 
@@ -32,7 +34,7 @@ set up:
 sudo apt-get install curl -y
 
 # this assumes you installed these files under / and your web server runs on port 3000, if not change accordingly
-curl -X POST -v --header 'Content-Type: application/json' -d @/path/to/git/clone/SAMPLE_CONFIG.json 'http://localhost:3000/config.json'
+curl -X POST -v --header 'Content-Type: application/json' -d @/path/to/git/clone/SAMPLE_CONFIG.json 'http://localhost:3000/'
 ```
 
 This should update the `config.json` file and return:
