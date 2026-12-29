@@ -11,7 +11,7 @@ The Node.js/Express service serves the Plasma Kit control page and configuration
 
 ## Build and run with Node.js
 
-Install Node.js and npm, then from `web/` run:
+Install Node.js 22 and npm, then from `web/` run:
 
 ```sh
 npm ci
@@ -60,4 +60,4 @@ docker build -t gruffalo1/pico-starlight-node:latest ./web
 docker compose -f web/docker-compose.yml up -d
 ```
 
-The multi-stage build generates CSS and installs only production dependencies in the runtime image. The Dockerfile retains the project's ARMv7 Node 18 base for existing Raspberry Pi deployments. Node 18 is end-of-life; the ARMv7-specific base does not establish native support for other architectures.
+The multi-stage build generates CSS and installs only production dependencies in the runtime image. It uses the official Node.js 22 Debian image and supports the existing ARMv7 Raspberry Pi deployment.

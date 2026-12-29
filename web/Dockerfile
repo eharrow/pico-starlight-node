@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM balenalib/armv7hf-alpine-node:18-3.17 AS build
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --include=dev
@@ -9,10 +9,10 @@ COPY src ./src
 COPY public ./public
 RUN npm run build
 
-FROM balenalib/armv7hf-alpine-node:18-3.17 AS runtime
+FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
-RUN apk add --no-cache curl
+RUN apt-get update && apt-get install -y --no-install-recommends curl && apt-get clean
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/src ./src
