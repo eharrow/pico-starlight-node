@@ -1,1 +1,3 @@
 *.swp
+.terraform*
+__pycache__/

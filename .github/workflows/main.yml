@@ -17,3 +17,8 @@ jobs:
       - name: Test
         run: npm test
         working-directory: web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pico firmware simulator tests
+        run: python -m unittest discover -s pico/tests
