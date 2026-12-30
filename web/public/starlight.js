@@ -1,11 +1,24 @@
 $(document).ready(function() {
   $.getJSON("config.json", function(config_json) {
+    const animationEmoji = new Map([
+      ["spooky_rainbows", "👻"],
+      ["cheerlights", "🍻"],
+      ["fire", "🔥"],
+      ["snow", "❄️"],
+      ["sparkles", "✨"],
+      ["alternating_blinkies", "🎚️"],
+      ["pulse", "💓"],
+      ["rainbows", "🌈"],
+      ["tree", "🎄"],
+    ]);
     let $anim = $("#animation");
     $anim.empty().append(function() {
       let options = "";
       $.each(config_json, function(key, value) {
         if (key !== "current_animation") {
-          options += `<option value="${key}">${key.replaceAll("_", " ")}</option>`;
+          const emoji = animationEmoji.get(key);
+          const label = `${emoji ? emoji + " " : ""}${key.replaceAll("_", " ")}`;
+          options += `<option value="${key}">${label}</option>`;
         }
       });
       return options;
