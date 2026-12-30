@@ -53,6 +53,19 @@ docker compose -f web/docker-compose.yml pull
 docker compose -f web/docker-compose.yml up -d
 ```
 
+For a fixed release, use a versioned image such as `gruffalo1/pico-starlight-node:1.2.3` in the Compose file. `latest` follows successful builds of `main` and may differ from a release.
+
+## Publish a Docker release
+
+From a commit containing the release workflow, create and push a stable semantic version tag:
+
+```sh
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+After the tests pass, GitHub Actions publishes `gruffalo1/pico-starlight-node:1.2.3`. Release tags do not update `latest`. Use a new version for each release; the Docker image version is independent of `package.json`.
+
 ## Build a Docker image from source
 
 From the repository root:
