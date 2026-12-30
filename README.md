@@ -52,8 +52,8 @@ using Python 3 and Git. Choose an empty output directory; the builder will not o
 file:
 
 ```sh
-mkdir -p /tmp/pico-starlight-build
-python3 pico/build_firmware.py /tmp/pico-starlight-build/main.py
+mkdir -p build_firmware/pico-starlight-build
+python3 pico/build_firmware.py build_firmware/pico-starlight-build/main.py
 ```
 
 In Thonny, open the generated file and save it to the Pico as `main.py`. Keep `pico/main.py` as the

@@ -14,7 +14,7 @@ from math import sin
 import machine
 import network
 
-VERSION = "0.3.0 - network supervision, wifi recovery, health log"
+VERSION = "0.4.0 - shuffled animation rotation"
 # Set how many LEDs you have
 NUM_LEDS = 50
 #NUM_LEDS = 100
