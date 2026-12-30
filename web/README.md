@@ -27,6 +27,8 @@ The server reads and writes `web/www/config.json` regardless of its working dire
 npm test
 ```
 
+Keep `current_animation` and animation section keys as plain identifiers (for example, `spooky_rainbows`): the Pico uses them to find the animation and its settings. Emoji are display-only and can be changed in the map in `public/starlight.js`.
+
 ## Deploy with Docker Compose
 
 On the Raspberry Pi, install Docker Engine and the Docker Compose plugin. Clone the repository so the root `SAMPLE_CONFIG.json` remains one directory above `web/docker-compose.yml`. From the repository root:
