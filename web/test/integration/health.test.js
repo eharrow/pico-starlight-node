@@ -2,6 +2,7 @@ const request = require("supertest");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const createApp = require("../../src/app");
 
 describe("Health", () => {
@@ -16,6 +17,15 @@ describe("Health", () => {
 
   afterAll(() => {
     fs.rmSync(configDir, { recursive: true, force: true });
+  });
+
+  it("creates the app without the rate-limit default export warning", () => {
+    const result = spawnSync(process.execPath, ["-e", `require(${JSON.stringify(require.resolve("../../src/app"))})()`], {
+      encoding: "utf8",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain("WRN_ERL_DEPRECATED_DEFAULT_EXPORT");
   });
 
   it("records a report from the device and returns it", async () => {

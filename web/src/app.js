@@ -1,14 +1,14 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const express = require("express");
-const RateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 const actuator = require("express-actuator");
 
 function createApp({ configDir = path.join(__dirname, "../www") } = {}) {
   const app = express();
   const publicDir = path.join(__dirname, "../public");
 
-  const limiter = RateLimit({
+  const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 100,
     // The Pico polls these endpoints frequently.
