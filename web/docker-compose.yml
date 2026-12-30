@@ -1,5 +1,3 @@
-version: "3"
-
 services:
   pico-starlight-node:
     container_name: pico-starlight
