@@ -43,6 +43,33 @@ it("loads animations and reports a failed update", async () => {
   expect(showToast).toHaveBeenCalled();
 });
 
+it.each([false, true])("offers shuffle once and saves its identifier (section present: %s)", async (hasSection) => {
+  const response = await request(app).get("/starlight.js");
+  const config = { current_animation: "fire", fire: { brightness: 1 } };
+  if (hasSection) config.shuffle = {};
+  let options;
+  let changeHandler;
+  let ajaxOptions;
+  const select = {
+    empty() { return this; },
+    append(callback) { options = callback(); return this; },
+    change(callback) { changeHandler = callback; return this; },
+    val: jest.fn().mockReturnValue("shuffle"),
+  };
+  const document = {};
+  const $ = (element) => element === document ? { ready: (callback) => callback() } : select;
+  $.getJSON = (_url, callback) => callback(config);
+  $.each = (object, callback) => Object.entries(object).forEach(([key, value]) => callback(key, value));
+  $.ajax = (_url, settings) => { ajaxOptions = settings; };
+
+  vm.runInNewContext(response.text, { $, document, console });
+
+  expect(options.match(/value="shuffle"/g)).toHaveLength(1);
+  changeHandler();
+  expect(JSON.parse(ajaxOptions.data)).toEqual({ ...config, current_animation: "shuffle" });
+  expect(JSON.parse(ajaxOptions.data).fire).toEqual({ brightness: 1 });
+});
+
 it("displays emoji but persists plain animation IDs and their settings", async () => {
   const configDir = fs.mkdtempSync(path.join(os.tmpdir(), "starlight-labels-"));
   try {

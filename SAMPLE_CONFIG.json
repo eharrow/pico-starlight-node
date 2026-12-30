@@ -1,5 +1,6 @@
 {
   "current_animation": "rainbows",
+  "shuffle": {},
   "spooky_rainbows": {
     "hue_start": 30,
     "hue_end": 140,

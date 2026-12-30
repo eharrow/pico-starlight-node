@@ -9,7 +9,7 @@ import json
 import select
 import plasma
 from machine import Pin
-from random import uniform, random, choice
+from random import uniform, random, choice, randint
 from math import sin
 import machine
 import network
@@ -745,7 +745,58 @@ def load_config_file():
         raise RuntimeError(f"none of the supported config files exist: {', '.join(config_file_names)}")
         
 
+class Shuffle(Animation):
+    child = None
+
+    @property
+    def config_key(self):
+        return 'shuffle'
+
+    def stop(self):
+        super().stop()
+        if self.child is not None:
+            self.child.stop()
+
+    def run(self, config):
+        self.child = None
+        remaining = []
+        previous = None
+        while self.should_continue():
+            if not remaining:
+                remaining = list(ALL_ANIMATIONS.values())
+            candidates = remaining
+            if len(remaining) > 1 and previous in remaining:
+                candidates = [animation for animation in remaining if animation is not previous]
+            self.child = choice(candidates)
+            remaining.remove(self.child)
+            previous = self.child
+            child_config = config.get(self.child.config_key, {})
+            if not isinstance(child_config, dict):
+                raise ValueError(f'config section {self.child.config_key} must be an object')
+            duration = randint(60, 600)
+            print(f'Shuffle: running {self.child.config_key} for {duration} seconds')
+            started = time.ticks_ms()
+            self.child.start()
+            try:
+                for _ in self.child.run(child_config):
+                    yield
+                    if not self.should_continue() or time.ticks_diff(time.ticks_ms(), started) >= duration * 1000:
+                        break
+                else:
+                    if self.should_continue():
+                        raise RuntimeError(f'animation {self.child.config_key} ended unexpectedly')
+            except Exception:
+                self.child.stop()
+                self.child = None
+                raise
+            self.child.stop()
+            self.child = None
+
+
 def load_animation_from_config(config):
+    if config.get('current_animation') == 'shuffle':
+        return SHUFFLE_ANIMATION, config
+
     # if we have a saved animation, pick that
     if 'current_animation' in config and config['current_animation'] in ALL_ANIMATIONS:
         current_animation = ALL_ANIMATIONS[config['current_animation']]
@@ -778,6 +829,7 @@ ALL_ANIMATIONS = {
         Tree()
         ]
     }
+SHUFFLE_ANIMATION = Shuffle()
 
 if __name__ == '__main__':
     print("")

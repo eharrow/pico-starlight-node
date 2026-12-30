@@ -10,6 +10,7 @@ $(document).ready(function() {
       ["pulse", "💓"],
       ["rainbows", "🌈"],
       ["tree", "🎄"],
+      ["shuffle", "🔀"],
     ]);
     let $anim = $("#animation");
     $anim.empty().append(function() {
@@ -21,6 +22,9 @@ $(document).ready(function() {
           options += `<option value="${key}">${label}</option>`;
         }
       });
+      if (!Object.hasOwn(config_json, "shuffle")) {
+        options += '<option value="shuffle">🔀 shuffle</option>';
+      }
       return options;
     });
     $anim.change(function(event) {

@@ -90,6 +90,11 @@ algorithms (such as the color codes to use, etc.).
 To make changes, navigate to the `index.html` page on the Web server configured above, and pick a different animation in
 the dropdown.
 
+Choose **shuffle** to play every animation in a random order, each for a randomly chosen 1–10 minutes, before
+reshuffling. The same animation won't repeat across cycle boundaries. Existing configurations work without a shuffle
+section; each animation uses its own settings or its built-in defaults if its section is missing. Changing the
+configuration restarts the shuffle.
+
 The JavaScript code will automatically POST an updated configuration file to the server, replacing the file stored on
 the server, and triggering the light to change within 10 seconds.
 
