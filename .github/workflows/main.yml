@@ -5,6 +5,13 @@ name: Build
 on: [push, pull_request]
 
 jobs:
+  style:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dprint/check@v2
+        with:
+          cache: true
   build:
     runs-on: ubuntu-latest
     steps:
