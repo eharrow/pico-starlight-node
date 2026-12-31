@@ -20,9 +20,13 @@ describe("Health", () => {
   });
 
   it("creates the app without the rate-limit default export warning", () => {
-    const result = spawnSync(process.execPath, ["-e", `require(${JSON.stringify(require.resolve("../../src/app"))})()`], {
-      encoding: "utf8",
-    });
+    const result = spawnSync(
+      process.execPath,
+      ["-e", `require(${JSON.stringify(require.resolve("../../src/app"))})()`],
+      {
+        encoding: "utf8",
+      },
+    );
 
     expect(result.status).toBe(0);
     expect(result.stderr).not.toContain("WRN_ERL_DEPRECATED_DEFAULT_EXPORT");

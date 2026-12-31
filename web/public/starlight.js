@@ -23,7 +23,7 @@ $(document).ready(function() {
         }
       });
       if (!Object.hasOwn(config_json, "shuffle")) {
-        options += '<option value="shuffle">🔀 shuffle</option>';
+        options += "<option value=\"shuffle\">🔀 shuffle</option>";
       }
       return options;
     });
@@ -42,7 +42,7 @@ $(document).ready(function() {
               duration: 3000,
               close: true,
               gravity: "bottom",
-              position: "right"
+              position: "right",
             }).showToast();
           } else {
             console.error("Error updating config: ", response);
@@ -51,7 +51,7 @@ $(document).ready(function() {
               duration: 3000,
               close: true,
               gravity: "bottom",
-              position: "right"
+              position: "right",
             }).showToast();
           }
         },
@@ -62,7 +62,7 @@ $(document).ready(function() {
             duration: 3000,
             close: true,
             gravity: "bottom",
-            position: "right"
+            position: "right",
           }).showToast();
         },
       });

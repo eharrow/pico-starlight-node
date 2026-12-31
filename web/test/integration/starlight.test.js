@@ -19,23 +19,33 @@ it("loads animations and reports a failed update", async () => {
   let changeHandler;
   let ajaxOptions;
   const select = {
-    empty() { return this; },
-    append(callback) { options = callback(); return this; },
-    change(callback) { changeHandler = callback; return this; },
+    empty() {
+      return this;
+    },
+    append(callback) {
+      options = callback();
+      return this;
+    },
+    change(callback) {
+      changeHandler = callback;
+      return this;
+    },
     val: jest.fn().mockReturnValue("colour_cycle"),
   };
   const document = {};
   const $ = (element) => element === document ? { ready: (callback) => callback() } : select;
   $.getJSON = (_url, callback) => callback(config);
   $.each = (object, callback) => Object.entries(object).forEach(([key, value]) => callback(key, value));
-  $.ajax = (_url, settings) => { ajaxOptions = settings; };
+  $.ajax = (_url, settings) => {
+    ajaxOptions = settings;
+  };
   const showToast = jest.fn();
   const Toastify = jest.fn(() => ({ showToast }));
 
   vm.runInNewContext(response.text, { $, document, Toastify, console });
 
-  expect(options).toContain('<option value="spooky_rainbows">👻 spooky rainbows</option>');
-  expect(options).toContain('<option value="colour_cycle">colour cycle</option>');
+  expect(options).toContain("<option value=\"spooky_rainbows\">👻 spooky rainbows</option>");
+  expect(options).toContain("<option value=\"colour_cycle\">colour cycle</option>");
   expect(select.val).toHaveBeenCalledWith("spooky_rainbows");
   changeHandler();
   ajaxOptions.error(null, "error", "failed");
@@ -51,16 +61,26 @@ it.each([false, true])("offers shuffle once and saves its identifier (section pr
   let changeHandler;
   let ajaxOptions;
   const select = {
-    empty() { return this; },
-    append(callback) { options = callback(); return this; },
-    change(callback) { changeHandler = callback; return this; },
+    empty() {
+      return this;
+    },
+    append(callback) {
+      options = callback();
+      return this;
+    },
+    change(callback) {
+      changeHandler = callback;
+      return this;
+    },
     val: jest.fn().mockReturnValue("shuffle"),
   };
   const document = {};
   const $ = (element) => element === document ? { ready: (callback) => callback() } : select;
   $.getJSON = (_url, callback) => callback(config);
   $.each = (object, callback) => Object.entries(object).forEach(([key, value]) => callback(key, value));
-  $.ajax = (_url, settings) => { ajaxOptions = settings; };
+  $.ajax = (_url, settings) => {
+    ajaxOptions = settings;
+  };
 
   vm.runInNewContext(response.text, { $, document, console });
 
@@ -94,27 +114,45 @@ it("displays emoji but persists plain animation IDs and their settings", async (
     let changeHandler;
     let ajaxOptions;
     const select = {
-      empty() { return this; },
-      append(callback) { options = callback(); return this; },
-      change(callback) { changeHandler = callback; return this; },
+      empty() {
+        return this;
+      },
+      append(callback) {
+        options = callback();
+        return this;
+      },
+      change(callback) {
+        changeHandler = callback;
+        return this;
+      },
       val: jest.fn().mockReturnValue("snow"),
     };
     const document = {};
     const $ = (element) => element === document ? { ready: (callback) => callback() } : select;
     $.getJSON = (_url, callback) => callback(loaded.body);
     $.each = (object, callback) => Object.entries(object).forEach(([key, value]) => callback(key, value));
-    $.ajax = (_url, settings) => { ajaxOptions = settings; };
+    $.ajax = (_url, settings) => {
+      ajaxOptions = settings;
+    };
 
     vm.runInNewContext(script.text, { $, document, console });
 
-    for (const [id, emoji] of [
-      ["spooky_rainbows", "👻"], ["cheerlights", "🍻"], ["fire", "🔥"],
-      ["snow", "❄️"], ["sparkles", "✨"], ["alternating_blinkies", "🎚️"],
-      ["pulse", "💓"], ["rainbows", "🌈"], ["tree", "🎄"],
-    ]) {
+    for (
+      const [id, emoji] of [
+        ["spooky_rainbows", "👻"],
+        ["cheerlights", "🍻"],
+        ["fire", "🔥"],
+        ["snow", "❄️"],
+        ["sparkles", "✨"],
+        ["alternating_blinkies", "🎚️"],
+        ["pulse", "💓"],
+        ["rainbows", "🌈"],
+        ["tree", "🎄"],
+      ]
+    ) {
       expect(options).toContain(`<option value="${id}">${emoji} ${id.replaceAll("_", " ")}</option>`);
     }
-    expect(options).toContain('<option value="colour_cycle">colour cycle</option>');
+    expect(options).toContain("<option value=\"colour_cycle\">colour cycle</option>");
     expect(select.val).toHaveBeenCalledWith("alternating_blinkies");
 
     changeHandler();
