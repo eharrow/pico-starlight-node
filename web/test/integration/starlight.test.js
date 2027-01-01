@@ -144,7 +144,7 @@ it("displays emoji but persists plain animation IDs and their settings", async (
         ["fire", "🔥"],
         ["snow", "❄️"],
         ["sparkles", "✨"],
-        ["alternating_blinkies", "🎚️"],
+        ["alternating_blinkies", "🔁️"],
         ["pulse", "💓"],
         ["rainbows", "🌈"],
         ["tree", "🎄"],
