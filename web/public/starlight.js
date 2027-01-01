@@ -6,7 +6,7 @@ $(document).ready(function() {
       ["fire", "🔥"],
       ["snow", "❄️"],
       ["sparkles", "✨"],
-      ["alternating_blinkies", "🎚️"],
+      ["alternating_blinkies", "🔁️"],
       ["pulse", "💓"],
       ["rainbows", "🌈"],
       ["tree", "🎄"],
